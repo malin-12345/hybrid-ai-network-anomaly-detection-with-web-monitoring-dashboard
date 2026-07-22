@@ -1,0 +1,15 @@
+{
+  "dataset": "UNSW-NB15",
+  "accuracy": 0.9534637950512007,
+  "precision": 0.9407778745459566,
+  "recall": 0.9769919703520692,
+  "f1_score": 0.9585429990585332,
+  "true_positive": 44289,
+  "false_positive": 2788,
+  "true_negative": 34203,
+  "false_negative": 1043,
+  "false_positive_rate": 0.0753696845178557,
+  "true_positive_rate": 0.9769919703520692,
+  "auc": 0.9916858119501801,
+  "ave_prediction_time_ms": 0.17443038387893336
+}

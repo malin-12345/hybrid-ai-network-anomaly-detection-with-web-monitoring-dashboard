@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Anomaly Alerts - Network Anomaly Detection{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4">Anomaly Alerts</h2>
+    <div id="resolveToast" class="resolve-toast">
+        ✓ Alert successfully resolved
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title mb-0">Detected Anomalies</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Attack Type</th>
+                            <th>Confidence</th>
+                            <th>Severity</th>
+                            <th>Action Taken</th>
+                            <th>Recommended Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for alert in alerts %}
+                        <tr class="{% if alert.status == 'Resolved' %}table-secondary text-muted{% endif %}">
+                            <td>{{ alert.timestamp[:10] }} {{ alert.timestamp[11:16] }}</td>
+                            <td>{{ alert.attack_type }}</td>
+                            <td>{{ "%.2f"|format(alert.confidence * 100) }}%</td>
+
+                            <td>
+                                <span class="badge
+                                    {% if alert.severity == 'critical' %}bg-danger
+                                    {% elif alert.severity == 'high' %}bg-warning text-dark
+                                    {% elif alert.severity == 'medium' %}bg-info text-dark
+                                    {% else %}bg-secondary
+                                    {% endif %}">
+                                    {{ alert.severity|capitalize }}
+                                </span>
+                            </td>
+
+                            <td class="text-center">
+                                <form action="{{ url_for('resolve_alert', alert_id=alert.id) }}" method="POST" class="d-flex justify-content-center">
+                                    <div class="form-check form-switch m-0">
+                                        <input 
+                                            class="form-check-input" 
+                                            type="checkbox"
+                                            role="switch"
+                                            onchange="resolveAlert(this)"
+                                            {% if alert.status == "Resolved" %}checked disabled{% endif %}
+                                        >
+                                    </div>
+                                </form>
+                            </td>
+
+                            <td>{{ alert.recommended_action }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <nav class="mt-4">
+        <ul class="pagination justify-content-center">
+            {% if page > 1 %}
+            <li class="page-item"><a class="page-link" href="?page={{ page-1 }}">Previous</a></li>
+            {% endif %}
+            {% for p in range(1, total_pages + 1) %}
+                {% if p == page %}
+                <li class="page-item active"><span class="page-link">{{ p }}</span></li>
+                {% elif p <= page + 2 and p >= page - 2 %}
+                <li class="page-item"><a class="page-link" href="?page={{ p }}">{{ p }}</a></li>
+                {% endif %}
+            {% endfor %}
+            {% if page < total_pages %}
+            <li class="page-item"><a class="page-link" href="?page={{ page+1 }}">Next</a></li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+    <script>
+    function resolveAlert(element) {
+
+        const row = element.closest("tr");
+        const toast = document.getElementById("resolveToast");
+
+        row.classList.add("table-secondary", "text-muted");
+
+        toast.classList.add("show");
+
+        setTimeout(function () {
+            toast.classList.remove("show");
+        }, 1700);
+
+        setTimeout(function () {
+            element.form.submit();
+        }, 2000);
+    }
+    </script>
+</div>
+<style>
+.resolve-toast {
+    position: fixed;
+    bottom: 25px;          /* Bottom of the screen */
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(245, 245, 245, 0.678);   /* Light grey + transparent */
+    backdrop-filter: blur(10px);             /* Frosted glass effect */
+    -webkit-backdrop-filter: blur(10px);
+    color: #2f2f2f;
+    padding: 12px 30px;
+    min-width: 320px;
+    border: 1px solid rgba(0, 0, 0, 0.35);   /* Thin border */
+    border-radius: 999px;                    /* Capsule shape */
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+    text-align: center;
+    font-size: 15px;
+    font-weight: 500;
+    z-index: 999999;
+    opacity: 0;
+    visibility: hidden;
+    transition: all .3s ease;
+}
+.resolve-toast.show {
+    opacity: 1;
+    visibility: visible;
+    bottom: 35px;      /* Small animation upwards */
+    background: rgba(245, 245, 245, 0.678); 
+}
+</style> 
+{% endblock %}

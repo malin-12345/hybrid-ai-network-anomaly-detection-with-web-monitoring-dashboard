@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+
+{% block title %}Traffic Statistics{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4">Traffic Statistics</h2>
+
+    <!-- ROW 1: Traffic Graph + Summary -->
+    <div class="row mb-4">
+        <!-- Traffic Graph -->
+        <div class="col-xl-8 col-lg-8 mb-4">
+            <div class="card shadow h-100">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">Network Traffic Over Time</h5>
+                </div>
+                <div class="card-body" style="height: 360px;">
+                    <canvas id="trafficLineChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Traffic Summary -->
+        <div class="col-xl-4 col-lg-4 mb-4">
+            <div class="card shadow h-100">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">Traffic Summary</h5>
+                </div>
+
+                <div class="card-body">
+                    <p class="text-muted small mb-3">
+                        Click any point on the graph to view the traffic summary for that time.
+                    </p>
+
+                    <div class="mb-3">
+                        <strong>Time</strong>
+                        <p id="summaryTime" class="mb-0 text-muted">No time selected</p>
+                    </div>
+
+                    <div class="mb-3">
+                        <strong>Total Connections</strong>
+                        <h4 id="summaryTotal" class="mb-0">0</h4>
+                    </div>
+
+                    <div class="mb-3">
+                        <strong>Normal Connections</strong>
+                        <h5 id="summaryNormal" class="text-success mb-0">0</h5>
+                    </div>
+
+                    <div class="mb-3">
+                        <strong>Anomalous Connections</strong>
+                        <h5 id="summaryAnomaly" class="text-danger mb-0">0</h5>
+                    </div>
+
+                    <hr>
+
+                    <div>
+                        <strong>AI Detection Insight</strong>
+                        <p id="summaryInsight" class="mb-0 text-muted">
+                            Select a point on the graph to view the detection insight.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ROW 2: Activity Timeline -->
+    <div class="card shadow">
+        <div class="card-header">
+            <h5 class="card-title mb-0">Traffic Activity Timeline</h5>
+        </div>
+
+        <div class="card-body p-0">
+            <div class="list-group list-group-flush" id="activityTimeline">
+                <div class="list-group-item text-center text-muted">Loading...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let trafficLineChart;
+let trafficData = [];
+let alertData = [];
+
+function formatTimestamp(timestamp) {
+    const date = new Date(timestamp);
+
+    return date.toLocaleString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+    });
+}
+
+function formatMinuteKey(timestamp) {
+    if (!timestamp) return '';
+    return timestamp.slice(0, 16);
+}
+
+function loadTrafficPage() {
+    Promise.all([
+        fetch('/api/traffic-stats').then(res => res.json()),
+        fetch('/api/recent-alerts').then(res => res.json())
+    ])
+    .then(([traffic, alerts]) => {
+        trafficData = traffic || [];
+        alertData = alerts || [];
+
+        loadTrafficChart();
+        loadActivityTimeline();
+
+        if (trafficData.length > 0) {
+            updateSummary(trafficData[trafficData.length - 1]);
+        }
+    })
+    .catch(err => console.error('Error loading traffic page:', err));
+}
+
+function loadTrafficChart() {
+    const labels = [];
+    const normalData = [];
+    const anomalyData = [];
+    const totalData = [];
+
+    trafficData.forEach(item => {
+        const normal = item.normal || 0;
+        const anomaly = item.anomalous || 0;
+        const total = normal + anomaly;
+
+        labels.push(item.time);
+        normalData.push(normal);
+        anomalyData.push(anomaly);
+        totalData.push(total);
+    });
+
+    const ctx = document.getElementById('trafficLineChart').getContext('2d');
+
+    trafficLineChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Total Connections',
+                    data: totalData,
+                    borderColor: '#2d3748',
+                    backgroundColor: 'rgba(45, 55, 72, 0.05)',
+                    fill: false,
+                    tension: 0.3
+                },
+                {
+                    label: 'Normal Connections',
+                    data: normalData,
+                    borderColor: '#48bb78',
+                    backgroundColor: 'rgba(72, 187, 120, 0.05)',
+                    fill: true,
+                    tension: 0.3
+                },
+                {
+                    label: 'Anomalous Connections',
+                    data: anomalyData,
+                    borderColor: '#f56565',
+                    backgroundColor: 'rgba(245, 101, 101, 0.05)',
+                    fill: true,
+                    tension: 0.3
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'nearest',
+                intersect: true
+            },
+            onClick: function(event, elements) {
+                if (elements.length > 0) {
+                    const index = elements[0].index;
+                    updateSummary(trafficData[index]);
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+function updateSummary(item) {
+    if (!item) return;
+
+    const normal = item.normal || 0;
+    const anomaly = item.anomalous || 0;
+    const total = normal + anomaly;
+
+    document.getElementById('summaryTime').textContent = item.time || '-';
+    document.getElementById('summaryTotal').textContent = total;
+    document.getElementById('summaryNormal').textContent = normal;
+    document.getElementById('summaryAnomaly').textContent = anomaly;
+
+    if (anomaly > 0) {
+        document.getElementById('summaryInsight').innerHTML =
+            `Potential anomaly detected during this time. 
+            <br><strong>${anomaly}</strong> anomalous connection(s) were recorded. 
+            Please review the Alerts page for details.`;
+    } else {
+        document.getElementById('summaryInsight').innerHTML =
+            `Network activity appears normal during this time. 
+            No anomalous connection was recorded.`;
+    }
+}
+
+function loadActivityTimeline() {
+    const container = document.getElementById('activityTimeline');
+
+    if (!trafficData || trafficData.length === 0) {
+        container.innerHTML = `
+            <div class="list-group-item text-center text-muted">
+                No traffic data available
+            </div>
+        `;
+        return;
+    }
+
+    let html = '';
+
+    trafficData.slice(-10).reverse().forEach(item => {
+        const normal = item.normal || 0;
+        const anomaly = item.anomalous || 0;
+        const total = normal + anomaly;
+
+        let message = '';
+        let badgeClass = '';
+
+        if (anomaly > 0) {
+            message = `${anomaly} anomalous connection(s) detected out of ${total} total connection(s).`;
+            badgeClass = 'bg-danger';
+        } else {
+            message = `Network activity was normal. ${total} connection(s) recorded.`;
+            badgeClass = 'bg-success';
+        }
+
+        html += `
+            <div class="list-group-item">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>${item.time || '-'}</strong>
+                        <p class="mb-0 text-muted small">${message}</p>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+
+    container.innerHTML = html;
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadTrafficPage();
+
+    setInterval(function() {
+        if (trafficLineChart) {
+            trafficLineChart.destroy();
+        }
+        loadTrafficPage();
+    }, 5000);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Network Anomaly Detection{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+
+    <!-- Page Header -->
+    <div class="page-header">
+        <h2 class="page-title">Dashboard</h2>
+
+        <form method="POST" action="{{ url_for('change_dataset') }}" class="dataset-form">
+            <label for="dataset" class="dataset-label">Dataset:</label>
+
+            <select
+                name="dataset"
+                id="dataset"
+                class="form-select dataset-select"
+                onchange="this.form.submit()">
+
+                <option value="NSL-KDD"
+                    {% if active_dataset == 'NSL-KDD' %}selected{% endif %}>
+                    NSL-KDD
+                </option>
+
+                <option value="UNSW-NB15"
+                    {% if active_dataset == 'UNSW-NB15' %}selected{% endif %}>
+                    UNSW-NB15
+                </option>
+
+            </select>
+        </form>
+    </div>
+
+    <!-- ROW 1: 4 CARDS -->
+    <div class="row">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h6>Total Connections</h6>
+                    <h2 class="mb-0">{{ stats.total_connections }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h6>Normal Traffic</h6>
+                    <h2 class="mb-0">{{ stats.normal_traffic }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card bg-danger text-white">
+                <div class="card-body">
+                    <h6>Anomalies Detected</h6>
+                    <h2 class="mb-0">{{ stats.total_anomalies }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <h6>Security Score</h6>
+                    <h2 class="mb-0">{{ stats.security_score }}%</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ROW 2: Live Network Traffic Only -->
+    <div class="row">
+        <div class="col-12 mb-4">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Live Network Traffic</h6>
+                </div>
+                <div class="card-body" style="height: 350px;">
+                    <canvas id="trafficChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ROW 3: Recent Alerts + Memo -->
+    <div class="row">
+        <!-- Recent Alerts -->
+        <div class="col-xl-6 col-lg-6 mb-4">
+            <div class="card shadow dashboard-equal-card">
+                <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="m-0 font-weight-bold text-primary">Recent Alerts</h6>
+                    <a href="{{ url_for('anomaly_alerts') }}" class="btn btn-sm btn-primary">View All</a>
+                </div>
+
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush" id="alertsList">
+                        {% for alert in recent_alerts[:7] %}
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="badge bg-danger">{{ alert.attack_type or 'Unknown' }}</span>
+                                    <small class="text-muted ms-2">
+                                        {{ alert.timestamp[:16] if alert.timestamp else '' }}
+                                    </small>
+                                </div>
+                                <div>
+                                    <span class="badge bg-info ms-1">
+                                        {{ "%.2f"|format(alert.confidence * 100) if alert.confidence else '0.00' }}%
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="list-group-item text-center text-muted">No alerts yet</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Memo -->
+        <div class="col-xl-6 col-lg-6 mb-4">
+            <div class="card shadow dashboard-equal-card">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Memo</h6>
+                </div>
+
+                <textarea 
+                    id="memoBox" 
+                    class="memo-textarea" 
+                    placeholder="Write notes or actions to follow up here..."></textarea>
+
+                <div class="memo-footer">
+                    <button type="button" class="btn btn-sm btn-primary" onclick="saveMemo()">
+                        Save Memo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let trafficChart;
+
+// Initialize charts
+function initCharts() {
+    const trafficCtx = document.getElementById('trafficChart').getContext('2d');
+
+    trafficChart = new Chart(trafficCtx, {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [
+                {
+                    label: 'Normal Traffic',
+                    data: [],
+                    borderColor: '#4e73df',
+                    backgroundColor: 'rgba(78,115,223,0.05)',
+                    fill: true,
+                    tension: 0.3
+                },
+                {
+                    label: 'Anomalies',
+                    data: [],
+                    borderColor: '#e74a3b',
+                    backgroundColor: 'rgba(231,74,59,0.05)',
+                    fill: true,
+                    tension: 0.3
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+// Update Traffic Chart
+function updateTrafficChart() {
+    fetch('/api/traffic-stats')
+        .then(res => res.json())
+        .then(data => {
+            const times = [], normalPacketsData = [], anomaliesData = [];
+            data.forEach(d => { 
+                times.push(d.time); 
+                normalPacketsData.push(d.normal); 
+                anomaliesData.push(d.anomalous); 
+            });
+            if (trafficChart) {
+                trafficChart.data.labels = times;
+                trafficChart.data.datasets[0].data = normalPacketsData;
+                trafficChart.data.datasets[1].data = anomaliesData;
+                trafficChart.update();
+            }
+        }).catch(err => console.error('Traffic chart error:', err));
+}
+
+function formatTimestamp(timestamp) {
+    const date = new Date(timestamp);
+
+    return date.toLocaleString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+    });
+}
+
+// Update Alerts
+function updateAlerts() {
+    fetch('/api/recent-alerts')
+        .then(res => res.json())
+        .then(data => {
+            const container = document.getElementById('alertsList');
+            if (container && data && data.length > 0) {
+                let html = '';
+                data.slice(0, 7).forEach(alert => {
+                    html += `
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="badge bg-danger">${alert.attack_type || 'Unknown'}</span>
+                                    <small class="text-muted ms-2">${alert.timestamp ? formatTimestamp(alert.timestamp) : ''}</small>
+                                </div>
+                                <div>
+                                    <span class="badge bg-info ms-1">${alert.confidence ? (alert.confidence * 100).toFixed(2) : "0.00"}%</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                container.innerHTML = html;
+            }
+        }).catch(err => console.error('Alerts error:', err));
+}
+
+// Refresh all
+function refreshAll() {
+    updateTrafficChart();
+    updateAlerts();
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+    initCharts();
+    refreshAll();
+    setInterval(refreshAll, 5000);
+});
+
+function saveMemo() {
+    const memoText = document.getElementById('memoBox').value;
+    localStorage.setItem('dashboardMemo', memoText);
+    alert('Memo saved successfully.');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const savedMemo = localStorage.getItem('dashboardMemo');
+    if (savedMemo) {
+        document.getElementById('memoBox').value = savedMemo;
+    }
+});
+</script>
+{% endblock %}

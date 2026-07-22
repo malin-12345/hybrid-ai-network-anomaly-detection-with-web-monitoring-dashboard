@@ -1,0 +1,46 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+venv/
+env/
+.venv/
+
+# Environment variables and secrets
+.env
+*.env
+
+# IDE files
+.vscode/
+.idea/
+
+# Operating system files
+Thumbs.db
+.DS_Store
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+
+# Local database
+*.db
+*.sqlite
+*.sqlite3
+
+# TensorFlow and model artifacts
+*.h5
+*.keras
+*.pkl
+
+# Large datasets
+*.csv
+datasets/
+dataset/
+
+# Generated reports
+reports/
+*.pdf

@@ -1,0 +1,14 @@
+HYBRID AI NETWORK ANOMALY DETECTION - EVALUATION REPORT
+============================================================
+
+Detection Performance:
+ Accuracy: 0.7873
+ Precision: 0.9721
+ Recall: 0.6448
+ F1-Score: 0.7753
+ CONFUSION MATRIX:
+ TP: 8271
+ FP: 237
+ TN: 9470
+ FN: 4557
+ Prediction time: 0.124 ms

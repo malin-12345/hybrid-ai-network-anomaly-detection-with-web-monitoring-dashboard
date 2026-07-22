@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+
+{% block title %}Historical Reports{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">Historical Reports</h2>
+    </div>
+
+    <!-- Daily Summary -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Daily Summary</h5>
+        </div>
+        <div class="card-body">
+            <div class="mb-4 text-center">
+                <h5 class="mb-0">{{ daily_summary.date }}</h5>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="daily-summary-card">
+                        <p>Total Connections</p>
+                        <h3>{{ daily_summary.total_connections }}</h3>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="daily-summary-card">
+                        <p>Anomalies Detected</p>
+                        <h3>{{ daily_summary.anomalies_detected }}</h3>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="daily-summary-card">
+                        <p>Alerts</p>
+                        <h3>{{ daily_summary.alerts }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detection History -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">Detection History</h5>
+        </div>
+        <div class="card-body">
+            <div class="row g-4">
+                {% for week, week_data in weekly_history.items() %}
+                <div class="col-xl-3 col-lg-4 col-md-6 col-sm-12">
+                    <button class="folder-tile"
+                            type="button"
+                            onclick="openWeeklyPanel('weekPanel{{ loop.index }}')">
+                        <div class="folder-shape">
+                            <div class="folder-tab"></div>
+                            <div class="folder-body"></div>
+                        </div>
+                        <h6>{{ week }}</h6>
+                        <small>{{ week_data.days|length }} day(s)</small>
+                    </button>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Overlay -->
+    <div id="drawerOverlay" class="drawer-overlay" onclick="closeWeeklyPanel()"></div>
+    {% for week, week_data in weekly_history.items() %}
+    <div id="weekPanel{{ loop.index }}" class="weekly-drawer">
+        <div class="drawer-header">
+            <h5>{{ week }} Summary</h5>
+            <button type="button" class="drawer-close" onclick="closeWeeklyPanel()">×</button>
+        </div>
+        <div class="drawer-body">
+            <div class="drawer-summary">
+                <div class="summary-row">
+                    <span>Total Connections</span>
+                    <strong>{{ week_data.total_connections }}</strong>
+                </div>
+                <div class="summary-row">
+                    <span>Anomalies Detected</span>
+                    <strong>{{ week_data.anomalies_detected }}</strong>
+                </div>
+                <div class="summary-row">
+                    <span>Alerts</span>
+                    <strong>{{ week_data.alerts }}</strong>
+                </div>
+            </div>
+
+            <hr class="my-4">
+            <h6 class="mb-3">Daily Breakdown</h6>
+            {% for day in week_data.days %}
+            <div class="drawer-day">
+                <strong>{{ day.date }}</strong>
+                <small>00:00 - 23:59</small>
+                <div class="drawer-day-stats">
+                    <span>Total: {{ day.total_connections }}</span>
+                    <span>Anomalies: {{ day.anomalies_detected }}</span>
+                    <span>Alerts: {{ day.alerts }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="drawer-footer">
+            <a href="{{ url_for('download_report') }}" class="btn btn-danger w-100">
+                <i class="bi bi-download me-1"></i> Weekly Report
+            </a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<style>
+.daily-summary-card {
+    height: 150px;
+    background: #f8f9fa;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+}
+.daily-summary-card p {
+    margin: 0;
+    color: #6b7280;
+    font-size: 15px;
+    font-weight: 500;
+}
+.daily-summary-card h3 {
+    margin-top: 10px;
+    font-size: 32px;
+    font-weight: 700;
+}
+.folder-tile {
+    width: 100%;
+    height: 150px;
+    border: none;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.folder-tile:hover {
+    transform: translateY(-3px);
+}
+.folder-shape {
+    position: relative;
+    width: 90px;
+    height: 70px;
+    margin-bottom: 12px;
+}
+.folder-tab {
+    position: absolute;
+    top: 0;
+    left: 5px;
+    width: 38px;
+    height: 16px;
+    background: #ffc64d;
+    border-radius: 5px 5px 0 0;
+}
+.folder-body {
+    position: absolute;
+    bottom: 0;
+    width: 90px;
+    height: 58px;
+    background: linear-gradient(#ffd86b, #ffbd3d);
+    border-radius: 6px;
+}
+.folder-tile h6 {
+    margin: 0;
+    font-weight: 700;
+}
+.folder-tile small {
+    color: #6b7280;
+}
+.drawer-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.25);
+    z-index: 9998;
+    opacity: 0;
+    visibility: hidden;
+    transition: 0.3s ease;
+}
+.drawer-overlay.show {
+    opacity: 1;
+    visibility: visible;
+}
+.weekly-drawer {
+    position: fixed;
+    top: 0;
+    right: -420px;
+    width: 420px;
+    height: 100vh;
+    background: #ffffff;
+    z-index: 9999;
+    box-shadow: -8px 0 24px rgba(0,0,0,0.18);
+    transition: right 0.3s ease;
+    display: flex;
+    flex-direction: column;
+}
+.weekly-drawer.show {
+    right: 0;
+}
+.drawer-header {
+    padding: 20px;
+    border-bottom: 1px solid #e5e7eb;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.drawer-header h5 {
+    margin: 0;
+    font-weight: 700;
+}
+.drawer-close {
+    border: none;
+    background: transparent;
+    font-size: 28px;
+    line-height: 1;
+    cursor: pointer;
+}
+.drawer-body {
+    padding: 20px;
+    overflow-y: auto;
+    flex: 1;
+}
+.drawer-footer {
+    padding: 20px;
+    border-top: 1px solid #e5e7eb;
+}
+.drawer-day {
+    padding: 14px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    background: #f8f9fa;
+}
+.drawer-day small {
+    display: block;
+    color: #6b7280;
+    margin-bottom: 8px;
+}
+.drawer-day-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: #374151;
+}
+.drawer-summary{
+    margin-bottom:20px;
+}
+.summary-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:10px 0;
+    border-bottom:1px solid #ececec;
+}
+.summary-row:last-child{
+    border-bottom:none;
+}
+.summary-row span{
+    color:#6b7280;
+    font-size:15px;
+}
+.summary-row strong{
+    font-size:18px;
+    font-weight:700;
+}
+</style>
+<script>
+function openWeeklyPanel(panelId) {
+    closeWeeklyPanel();
+    document.getElementById("drawerOverlay").classList.add("show");
+    document.getElementById(panelId).classList.add("show");
+}
+
+function closeWeeklyPanel() {
+    document.getElementById("drawerOverlay").classList.remove("show");
+    const drawers = document.querySelectorAll(".weekly-drawer");
+    drawers.forEach(drawer => drawer.classList.remove("show"));
+}
+</script>
+{% endblock %}

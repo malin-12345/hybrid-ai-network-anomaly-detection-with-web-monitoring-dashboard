@@ -1,0 +1,167 @@
+<DOCTYPE>
+    <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>{% block title %}Network Anomaly Detection{% endblock %}</title>
+            <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+            <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+            <!--chart.js-->
+            <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+            <!-- Custom CSS -->
+            <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+            {%block extra_css%}{%endblock%}
+        </head>
+        <body>
+            {% if session.user_id %}
+            <!--navigation bar-->
+            <div class="site-header">
+                <div class="top-bar">
+                    <div class="logo-area">
+                        <img
+                        src="{{ url_for('static', filename='images/logoP.png') }}"
+                        class="navbar-logo"
+                        alt="NetSecure Logo">
+                        <span class="logo-text">NetSecure</span>
+                    </div>
+                </div>
+
+                <nav id="scrollMenuBar" class="navbar navbar-expand-lg navbar-dark bg-primary">
+                    <div class="container-fluid">
+                        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                            <span class="navbar-toggler-icon"></span>
+                        </button>
+                        <div class="collapse navbar-collapse" id="navbarNav">
+                            <ul class="navbar-nav me-auto">
+                                <li class="nav-item">
+                                    <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" 
+                                        href="{{ url_for('dashboard') }}">
+                                        <i class="fas fa-tachometer-alt"></i> Dashboard
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link {% if request.endpoint == 'traffic_statistics' %}active{% endif %}" 
+                                        href="{{ url_for('traffic_statistics') }}">
+                                        <i class="fas fa-chart-line"></i> Traffic
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link {% if request.endpoint == 'anomaly_alerts' %}active{% endif %}" 
+                                        href="{{ url_for('anomaly_alerts') }}">
+                                        <i class="fas fa-exclamation-triangle"></i> Alerts
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link {% if request.endpoint == 'historical_reports' %}active{% endif %}" 
+                                        href="{{ url_for('historical_reports') }}">
+                                        <i class="fas fa-history"></i> Reports
+                                    </a>
+                                </li>
+                            </ul>
+                            <ul class="navbar-nav">
+                                <!-- Bell Icon - Redirects to Alerts -->
+                                <li class="nav-item">
+                                    <a class="nav-link bell-icon" href="{{ url_for('anomaly_alerts') }}" title="View Alerts">
+                                        <i class="fas fa-bell"></i>
+                                        <span class="notification-badge" id="notificationBadge">0</span>
+                                    </a>
+                                </li>
+                                <!-- Profile Dropdown -->
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle profile-icon" href="#" id="userDropdown" 
+                                        role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        <i class="fas fa-user-circle"></i>
+                                        <span class="username">{{ session.username }}</span>
+                                    </a>
+                                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+                                        <li><a class="dropdown-item" href="{{ url_for('logout') }}">
+                                        <i class="fas fa-sign-out-alt"></i> Logout </a></li>
+                                    </ul>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </nav>
+            </div>
+            {% endif %}
+
+            <!--flash messages-->
+            <div class="container mt-3">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for categories, message in messages %}
+                            <div class="alert alert-{{ 'success' if categories == 'success' else 'danger' 
+                            if categories == 'error' else 'info' }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+            </div>
+
+            <!--main content-->
+            <main>
+                {% block content %}{% endblock %}
+            </main>
+
+            <!-- Bootstrap JS -->
+            <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    
+            <!-- jQuery -->
+            <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    
+            <!-- Custom JS -->
+            <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+    
+            <script>
+                // Function to update notification badge (can be connected to API later)
+                function updateNotificationBadge() {
+                    $.ajax({
+                        url: '{{ url_for("api_attack_types") }}',
+                        method: 'GET',
+                        success: function(data) {
+                            // Count recent alerts or use from endpoint
+                            $('#notificationBadge').text(data.length || '0');
+                        },
+                        error: function() {
+                        // Keep existing or hide badge
+                        }
+                    });
+                }   
+        
+                // Update notifications every 30 seconds
+                updateNotificationBadge();
+                setInterval(updateNotificationBadge, 30000);
+        
+                // Settings function (can be implemented later)
+                function showSettings() {
+                    alert('Settings page coming soon!');
+                }
+            </script>
+            <script>
+            let lastScrollTop = 0;
+            const menuBar = document.getElementById("scrollMenuBar");
+
+            window.addEventListener("scroll", function () {
+                let currentScroll = window.pageYOffset || document.documentElement.scrollTop;
+
+                if (currentScroll > lastScrollTop && currentScroll > 80) {
+                    menuBar.classList.add("menu-hidden");
+                } else {
+                    menuBar.classList.remove("menu-hidden");
+                }
+
+                lastScrollTop = currentScroll <= 0 ? 0 : currentScroll;
+            });
+
+            document.addEventListener("mousemove", function (e) {
+                if (e.clientY < 15) {
+                    menuBar.classList.remove("menu-hidden");
+                }
+            });
+            </script>
+            {% block extra_js %}{% endblock %}
+        </body>
+    </html>
+</DOCTYPE>
